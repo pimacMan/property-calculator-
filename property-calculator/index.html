@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Property Affordability Calculator</title>
+    <meta name="description" content="Calculate property affordability including PITI, minimum required funds, reserves, and surplus/deficit for NACA-style mortgages.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="bg-orbs">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+</div>
+
+<div class="page-wrapper">
+    <header class="page-header">
+        <div class="header-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>
+                <polyline points="9 22 9 12 15 12 15 22"/>
+            </svg>
+        </div>
+        <div class="header-text">
+            <h1>Property Affordability Calculator</h1>
+            <p>Estimate your PITI, prepaids, escrows, reserves &amp; minimum required funds</p>
+        </div>
+    </header>
+
+    <!-- ── Listing URL / Address Card (full-width) ─────────── -->
+    <div class="card url-card">
+        <div class="card-header">
+            <div class="card-icon icon-green">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
+            </div>
+            <h2 class="card-title">Listing URL or Address</h2>
+            <span class="url-hint">Paste a Zillow / Redfin link <em>or</em> type an address (e.g. 48 Mount Walley Rd, Waltham MA)</span>
+        </div>
+        <div class="url-input-row">
+            <div class="input-wrapper url-input-wrapper">
+                <span class="input-prefix url-prefix">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                </span>
+                <input type="text" id="listingUrl" placeholder="Paste listing URL or type an address…" class="url-input">
+            </div>
+            <button id="fetchBtn" onclick="fetchListing()" class="fetch-btn">
+                <span class="fetch-btn-text">Lookup</span>
+                <span class="fetch-spinner hidden" id="fetchSpinner"></span>
+            </button>
+        </div>
+        <div id="listingStatus" class="listing-status hidden"></div>
+        <div id="listingChips" class="listing-chips hidden"></div>
+        <!-- HUD FMR suggestion banner -->
+        <div id="fmrBanner" class="fmr-banner hidden">
+            <span id="fmrBannerText"></span>
+            <button class="fmr-apply-btn" onclick="applyFMRRents()">Apply HUD Rents</button>
+        </div>
+    </div>
+    <!-- ── Tabs Navigation ─────────────────────────────── -->
+    <div class="tabs-container">
+        <button class="tab-btn active" onclick="switchTab('affordability')">Affordability Calculator</button>
+        <button class="tab-btn" onclick="switchTab('cashflow')">Cash Flow Analysis</button>
+    </div>
+
+    <!-- ── Affordability Tab ───────────────────────────── -->
+    <div id="tab-affordability" class="tab-pane active">
+    <div class="card-grid">
+        <!-- LEFT COLUMN: Inputs -->
+        <div class="inputs-column">
+
+            <!-- Property Type -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon icon-blue">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="2" y="7" width="20" height="14" rx="2"/>
+                            <path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/>
+                        </svg>
+                    </div>
+                    <h2 class="card-title">Property Information</h2>
+                    <button class="star-btn" id="starBtn" onclick="saveProperty()" title="Save this property for comparison">☆</button>
+                </div>
+
+                <div class="form-group">
+                    <label for="propType">Property type</label>
+                    <div class="select-wrapper">
+                        <select id="propType" onchange="toggleRentInputs()">
+                            <option value="" disabled selected>Select property type…</option>
+                            <option value="1">One Family</option>
+                            <option value="2">Two Family</option>
+                            <option value="3">Three Family</option>
+                            <option value="4">Four Family</option>
+                        </select>
+                        <div class="select-arrow">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="rentSection" class="rent-section hidden">
+                    <div class="rent-label">Monthly rental income per unit</div>
+                    <div class="rent-grid">
+                        <div id="rent1Wrap" class="form-group rent-field hidden">
+                            <label for="rent1">Unit 1</label>
+                            <div class="input-wrapper">
+                                <span class="input-prefix">$</span>
+                                <input type="number" id="rent1" min="0" placeholder="0" oninput="calculate()">
+                            </div>
+                        </div>
+                        <div id="rent2Wrap" class="form-group rent-field hidden">
+                            <label for="rent2">Unit 2</label>
+                            <div class="input-wrapper">
+                                <span class="input-prefix">$</span>
+                                <input type="number" id="rent2" min="0" placeholder="0" oninput="calculate()">
+                            </div>
+                        </div>
+                        <div id="rent3Wrap" class="form-group rent-field hidden">
+                            <label for="rent3">Unit 3</label>
+                            <div class="input-wrapper">
+                                <span class="input-prefix">$</span>
+                                <input type="number" id="rent3" min="0" placeholder="0" oninput="calculate()">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mortgage Info -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon icon-purple">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/>
+                        </svg>
+                    </div>
+                    <h2 class="card-title">Mortgage Information</h2>
+                </div>
+
+                <div class="two-col">
+                    <div class="form-group">
+                        <label for="purchasePrice">Purchase price</label>
+                        <div class="input-wrapper">
+                            <span class="input-prefix">$</span>
+                            <input type="number" id="purchasePrice" min="0" placeholder="0" oninput="calculate()">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="mortgageTerm">Mortgage term</label>
+                        <div class="select-wrapper">
+                            <select id="mortgageTerm" onchange="calculate()">
+                                <option value="" disabled>Select…</option>
+                                <option value="30" selected>30 years</option>
+                                <option value="20">20 years</option>
+                                <option value="15">15 years</option>
+                            </select>
+                            <div class="select-arrow">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="two-col">
+                    <div class="form-group">
+                        <label for="baseRate">Base interest rate</label>
+                        <div class="input-wrapper">
+                            <input type="number" step="0.001" id="baseRate" value="5.625" placeholder="e.g. 5.625" oninput="calculate()">
+                            <span class="input-suffix">%</span>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="buydownPercent">Interest buydown</label>
+                        <div class="input-wrapper">
+                            <input type="number" step="0.1" id="buydownPercent" placeholder="e.g. 0.5" oninput="calculate()">
+                            <span class="input-suffix">%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="two-col">
+                    <div class="form-group">
+                        <label for="taxRate">Annual property tax rate</label>
+                        <div class="input-wrapper">
+                            <input type="number" step="0.1" id="taxRate" value="1.5" placeholder="e.g. 1.5" oninput="calculate()">
+                            <span class="input-suffix">%</span>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="insurancePerUnit">Monthly insurance (per unit)</label>
+                        <div class="input-wrapper">
+                            <span class="input-prefix">$</span>
+                            <input type="number" id="insurancePerUnit" min="0" value="150" placeholder="150" oninput="calculate()">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="two-col">
+                    <div class="form-group">
+                        <label for="inspectionFee">Inspection fee</label>
+                        <div class="input-wrapper">
+                            <span class="input-prefix">$</span>
+                            <input type="number" id="inspectionFee" value="600" placeholder="600" oninput="calculate()">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="reinspectionFee">Re-inspection fee</label>
+                        <div class="input-wrapper">
+                            <span class="input-prefix">$</span>
+                            <input type="number" id="reinspectionFee" value="100" placeholder="100" oninput="calculate()">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="availableFunds">Current household available funds</label>
+                    <div class="input-wrapper">
+                        <span class="input-prefix">$</span>
+                        <input type="number" id="availableFunds" min="0" value="49000" placeholder="0" oninput="calculate()">
+                    </div>
+                </div>
+
+                <!-- Red Flags Section -->
+                <div id="redFlagsSection" class="red-flags-section hidden">
+                    <div class="red-flags-header">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                        Red Flags Detected
+                    </div>
+                    <ul id="redFlagsList" class="red-flags-list"></ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN: Results -->
+        <div class="results-column" id="resultsColumn">
+            <div class="results-placeholder" id="resultsPlaceholder">
+                <div class="placeholder-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 7H6a2 2 0 00-2 2v9a2 2 0 002 2h9a2 2 0 002-2v-3"/>
+                        <path d="M9 15h3l8.5-8.5a1.5 1.5 0 00-3-3L9 12v3"/>
+                        <line x1="16" y1="5" x2="19" y2="8"/>
+                    </svg>
+                </div>
+                <p>Fill in the fields on the left<br>to see your results here.</p>
+            </div>
+
+            <div id="resultsContent" class="hidden">
+
+                <!-- PITI Summary -->
+                <div class="card result-card">
+                    <div class="card-header">
+                        <div class="card-icon icon-teal">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                            </svg>
+                        </div>
+                        <h2 class="card-title">Purchase Calculations</h2>
+                    </div>
+
+                    <div class="stat-grid">
+                        <div class="stat-card">
+                            <div class="stat-label">Final Interest Rate</div>
+                            <div class="stat-value" id="outRate">—</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Buydown Amount</div>
+                            <div class="stat-value" id="outBuydown">—</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Mortgage Amount</div>
+                            <div class="stat-value" id="outMortgage">—</div>
+                        </div>
+                    </div>
+
+                    <div class="piti-hero">
+                        <div class="piti-label">Monthly Payment (PITI)</div>
+                        <div class="piti-value" id="outPITI">—</div>
+                        <div class="piti-sub" id="pitiNote"></div>
+                    </div>
+                </div>
+
+                <!-- MRF Breakdown -->
+                <div class="card result-card">
+                    <div class="card-header">
+                        <div class="card-icon icon-amber">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/>
+                            </svg>
+                        </div>
+                        <h2 class="card-title">Minimum Required Funds</h2>
+                    </div>
+
+                    <div class="breakdown-list">
+                        <div class="breakdown-row">
+                            <span>Prepaid insurance (12 months)</span>
+                            <span class="breakdown-val" id="outPrepIns">—</span>
+                        </div>
+                        <div class="breakdown-row">
+                            <span>Prepaid mortgage interest (15 days)</span>
+                            <span class="breakdown-val" id="outPrepInt">—</span>
+                        </div>
+                        <div class="breakdown-row">
+                            <span>Escrowed insurance (3 months)</span>
+                            <span class="breakdown-val" id="outEscIns">—</span>
+                        </div>
+                        <div class="breakdown-row">
+                            <span>Escrowed property taxes (3 months)</span>
+                            <span class="breakdown-val" id="outEscTax">—</span>
+                        </div>
+                        <div class="breakdown-row">
+                            <span>Buydown amount</span>
+                            <span class="breakdown-val" id="outBuydownMRF">—</span>
+                        </div>
+                        <div class="breakdown-row">
+                            <span>Required reserves (<span id="reserveMonthsLabel">—</span> months)</span>
+                            <span class="breakdown-val" id="outReserves">—</span>
+                        </div>
+                        <div class="breakdown-row">
+                            <span>Inspection fees</span>
+                            <span class="breakdown-val" id="outFees">—</span>
+                        </div>
+                    </div>
+                    <div class="mrf-total">
+                        <span>Total MRF</span>
+                        <span id="outTotalMRF">—</span>
+                    </div>
+                </div>
+
+                <!-- Surplus / Deficit -->
+                <div class="card result-card surplus-card" id="surplusCard">
+                    <div class="surplus-row">
+                        <div>
+                            <div class="surplus-label">Available Funds</div>
+                            <div class="surplus-funds" id="outAvailFunds">—</div>
+                        </div>
+                        <div class="surplus-arrow">→</div>
+                        <div>
+                            <div class="surplus-label" id="surplusDeficitText">Surplus</div>
+                            <div class="surplus-amount" id="outSurplus">—</div>
+                        </div>
+                    </div>
+                    <div class="surplus-bar-wrap">
+                        <div class="surplus-bar" id="surplusBar"></div>
+                    </div>
+                </div>
+
+            </div>
+    </div>
+    </div>
+    </div>
+
+    <!-- ── Cash Flow Tab ─────────────────────────────── -->
+    <div id="tab-cashflow" class="tab-pane">
+        <div class="card-grid">
+            
+            <!-- LEFT COLUMN: Inputs -->
+            <div class="inputs-column">
+                
+                <!-- Income Section -->
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">Income & Vacancy</h2>
+                    </div>
+                    <div class="form-group">
+                        <label for="cfGrossRent">Gross monthly rent (All units, synced)</label>
+                        <div class="input-wrapper">
+                            <span class="input-prefix">$</span>
+                            <input type="number" id="cfGrossRent" value="0" oninput="calculateCashFlow()">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="cfAddIncome">Additional income (laundry, parking, etc.)</label>
+                        <div class="input-wrapper">
+                            <span class="input-prefix">$</span>
+                            <input type="number" id="cfAddIncome" value="0" oninput="calculateCashFlow()">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="cfVacancy">Vacancy rate</label>
+                        <div class="input-wrapper">
+                            <input type="number" id="cfVacancy" value="15" step="0.1" oninput="calculateCashFlow()">
+                            <span class="input-suffix">%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Expenses Section -->
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">Monthly Operating Expenses</h2>
+                    </div>
+                    <div class="form-group">
+                        <label for="cfPropMgmt">Property management fees</label>
+                        <div class="input-wrapper">
+                            <span class="input-prefix">$</span>
+                            <input type="number" id="cfPropMgmt" value="0" oninput="calculateCashFlow()">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="cfMaintenance">Maintenance costs</label>
+                        <div class="input-wrapper">
+                            <span class="input-prefix">$</span>
+                            <input type="number" id="cfMaintenance" value="0" oninput="calculateCashFlow()">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="cfUtilities">Utilities</label>
+                        <div class="input-wrapper">
+                            <span class="input-prefix">$</span>
+                            <input type="number" id="cfUtilities" value="0" oninput="calculateCashFlow()">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="cfRepairs">Repairs & CapEx</label>
+                        <div class="input-wrapper">
+                            <span class="input-prefix">$</span>
+                            <input type="number" id="cfRepairs" value="0" oninput="calculateCashFlow()">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="cfHoa">HOA fees / dues (synced)</label>
+                        <div class="input-wrapper">
+                            <span class="input-prefix">$</span>
+                            <input type="number" id="cfHoa" value="0" oninput="calculateCashFlow()">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="cfInsurance">Insurance (synced)</label>
+                        <div class="input-wrapper">
+                            <span class="input-prefix">$</span>
+                            <input type="number" id="cfInsurance" value="0" oninput="calculateCashFlow()">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="cfTax">Property tax (synced)</label>
+                        <div class="input-wrapper">
+                            <span class="input-prefix">$</span>
+                            <input type="number" id="cfTax" value="0" oninput="calculateCashFlow()">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Debt Service -->
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">Debt Service</h2>
+                    </div>
+                    <div class="form-group">
+                        <label for="cfPrice">Purchase price (synced)</label>
+                        <div class="input-wrapper">
+                            <span class="input-prefix">$</span>
+                            <input type="number" id="cfPrice" value="0" oninput="calculateCashFlow()">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="cfDown">Down payment</label>
+                        <div class="input-wrapper">
+                            <span class="input-prefix">$</span>
+                            <input type="number" id="cfDown" value="0" oninput="calculateCashFlow()">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="cfTerm">Length of Mortgage (years, synced)</label>
+                        <div class="input-wrapper">
+                            <input type="number" id="cfTerm" value="30" oninput="calculateCashFlow()">
+                            <span class="input-suffix">yrs</span>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="cfRate">Annual Interest Rate (synced)</label>
+                        <div class="input-wrapper">
+                            <input type="number" id="cfRate" value="5.625" step="0.125" oninput="calculateCashFlow()">
+                            <span class="input-suffix">%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN: Results -->
+            <div class="results-column">
+                <div class="card result-card">
+                    <h2 class="card-title" style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 16px; margin-bottom: 20px;">Cash Flow Analysis</h2>
+                    
+                    <div class="breakdown-list">
+                        <div class="breakdown-row" style="font-weight: 600;">
+                            <span>Gross Cash Flow</span>
+                            <span class="breakdown-val" id="outCfGrossFlow" style="color: var(--green);">—</span>
+                        </div>
+                        <div class="breakdown-row" style="font-weight: 600;">
+                            <span>Total Operating Expenses</span>
+                            <span class="breakdown-val" id="outCfOpEx" style="color: var(--red);">—</span>
+                        </div>
+                    </div>
+
+                    <div class="piti-total" style="margin-top: 24px;">
+                        <span style="font-size: 0.9rem; letter-spacing: 1px; color: var(--text-muted); text-transform: uppercase;">Net Operating Income (NOI)</span>
+                        <div class="piti-amount" id="outCfNoi" style="font-size: 2.2rem;">—</div>
+                    </div>
+
+                    <div class="breakdown-list" style="margin-top: 24px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 20px;">
+                        <div class="breakdown-row">
+                            <span>Monthly Mortgage Payment (P&I)</span>
+                            <span class="breakdown-val" id="outCfMortgage">—</span>
+                        </div>
+                        <div class="breakdown-row" style="font-weight: 700; font-size: 1.1rem; margin-top: 10px;">
+                            <span style="color: var(--text-primary);">Net Cash Flow</span>
+                            <span class="breakdown-val" id="outCfNetFlow">—</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card result-card">
+                    <h2 class="card-title" style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 16px; margin-bottom: 20px;">Investment Metrics</h2>
+                    
+                    <div class="breakdown-list" style="gap: 16px;">
+                        <div class="breakdown-row" style="align-items: center;">
+                            <span style="font-weight: 600;">Cap Rate</span>
+                            <span class="breakdown-val" id="outCfCapRate" style="font-size: 1.4rem; font-weight: 700;">—</span>
+                        </div>
+                        <div class="breakdown-row" style="align-items: center;">
+                            <span style="font-weight: 600;">Cash on Cash Return</span>
+                            <span class="breakdown-val" id="outCfCoc" style="font-size: 1.4rem; font-weight: 700;">—</span>
+                        </div>
+                        
+                        <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 8px 0;"></div>
+
+                        <div class="breakdown-row" style="align-items: center;">
+                            <span style="font-weight: 600;">1% Rule</span>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <span style="font-size: 0.8rem; color: var(--text-muted);" id="outCf1PctVal">—</span>
+                                <span class="breakdown-val" id="outCf1PctCheck" style="font-size: 1.2rem;">—</span>
+                            </div>
+                        </div>
+                        <div class="breakdown-row" style="align-items: center;">
+                            <span style="font-weight: 600;">50% Rule</span>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <span style="font-size: 0.8rem; color: var(--text-muted);" id="outCf50PctVal">—</span>
+                                <span class="breakdown-val" id="outCf50PctCheck" style="font-size: 1.2rem;">—</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── Saved Properties Panel ──────────────────────────── -->
+<div class="page-wrapper" id="savedSection" style="padding-top:0; display:none;">
+    <div class="saved-header">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        Saved Properties
+        <button class="clear-saved-btn" onclick="clearAllSaved()">Clear all</button>
+    </div>
+    <div id="savedList" class="saved-list"></div>
+</div>
+
+<script src="fmr.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
